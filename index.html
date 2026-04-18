@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snake Game React - Versión Unificada</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        body {
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #1a1a1a;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        #root { text-align: center; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(20, 20px);
+            grid-template-rows: repeat(20, 20px);
+            gap: 1px;
+            background-color: #333;
+            border: 4px solid #555;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            margin: 20px auto;
+        }
+
+        .cell {
+            width: 20px;
+            height: 20px;
+            background-color: #222;
+        }
+
+        .snake {
+            background-color: #4caf50;
+            border-radius: 4px;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.2);
+        }
+
+        .food {
+            background-color: #ff5252;
+            border-radius: 50%;
+            animation: pulse 0.8s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.8); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(0.8); }
+        }
+
+        .btn-restart {
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #4caf50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+
+        .btn-restart:hover { background-color: #45a049; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback } = React;
+
+        const GRID_SIZE = 20;
+        const INITIAL_SNAKE = [[10, 10], [10, 11], [10, 12]];
+        const INITIAL_DIRECTION = { x: 0, y: -1 };
+
+        function App() {
+            const [snake, setSnake] = useState(INITIAL_SNAKE);
+            const [food, setFood] = useState([5, 5]);
+            const [direction, setDirection] = useState(INITIAL_DIRECTION);
+            const [gameOver, setGameOver] = useState(false);
+            const [score, setScore] = useState(0);
+
+            // Generar comida
+            const generateFood = useCallback(() => {
+                const newFood = [
+                    Math.floor(Math.random() * GRID_SIZE),
+                    Math.floor(Math.random() * GRID_SIZE)
+                ];
+                setFood(newFood);
+            }, []);
+
+            // Escuchar teclado
+            useEffect(() => {
+                const handleKeyDown = (e) => {
+                    switch (e.key) {
+                        case 'ArrowUp': if (direction.y === 0) setDirection({ x: 0, y: -1 }); break;
+                        case 'ArrowDown': if (direction.y === 0) setDirection({ x: 0, y: 1 }); break;
+                        case 'ArrowLeft': if (direction.x === 0) setDirection({ x: -1, y: 0 }); break;
+                        case 'ArrowRight': if (direction.x === 0) setDirection({ x: 1, y: 0 }); break;
+                    }
+                };
+                window.addEventListener('keydown', handleKeyDown);
+                return () => window.removeEventListener('keydown', handleKeyDown);
+            }, [direction]);
+
+            // Motor del juego
+            useEffect(() => {
+                if (gameOver) return;
+
+                const moveInterval = setInterval(() => {
+                    setSnake((prevSnake) => {
+                        const head = prevSnake[0];
+                        const newHead = [head[0] + direction.x, head[1] + direction.y];
+
+                        // Colisión Paredes
+                        if (newHead[0] < 0 || newHead[0] >= GRID_SIZE || newHead[1] < 0 || newHead[1] >= GRID_SIZE) {
+                            setGameOver(true);
+                            return prevSnake;
+                        }
+
+                        // Colisión Cuerpo
+                        if (prevSnake.some(s => s[0] === newHead[0] && s[1] === newHead[1])) {
+                            setGameOver(true);
+                            return prevSnake;
+                        }
+
+                        const newSnake = [newHead, ...prevSnake];
+
+                        // Comer
+                        if (newHead[0] === food[0] && newHead[1] === food[1]) {
+                            setScore(s => s + 1);
+                            generateFood();
+                        } else {
+                            newSnake.pop();
+                        }
+                        return newSnake;
+                    });
+                }, 150);
+
+                return () => clearInterval(moveInterval);
+            }, [direction, food, gameOver]);
+
+            const resetGame = () => {
+                setSnake(INITIAL_SNAKE);
+                setFood([5, 5]);
+                setDirection(INITIAL_DIRECTION);
+                setGameOver(false);
+                setScore(0);
+            };
+
+            return (
+                <div>
+                    <h1>Snake Game React</h1>
+                    <p>Puntuación: <strong>{score}</strong></p>
+                    
+                    <div className="grid">
+                        {Array.from({ length: GRID_SIZE * GRID_SIZE }).map((_, i) => {
+                            const x = i % GRID_SIZE;
+                            const y = Math.floor(i / GRID_SIZE);
+                            const isSnake = snake.some(s => s[0] === x && s[1] === y);
+                            const isFood = food[0] === x && food[1] === y;
+                            return (
+                                <div key={i} className={`cell ${isSnake ? 'snake' : ''} ${isFood ? 'food' : ''}`} />
+                            );
+                        })}
+                    </div>
+
+                    {gameOver && (
+                        <div>
+                            <h2 style={{color: '#ff5252'}}>¡Juego Terminado!</h2>
+                            <button className="btn-restart" onClick={resetGame}>Jugar de nuevo</button>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
